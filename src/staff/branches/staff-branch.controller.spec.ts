@@ -11,6 +11,7 @@ import {
 } from 'vitest';
 
 import { Role } from '../../../generated/prisma/enums.js';
+import type { AuthenticatedRequest } from '../../common/types/authenticated-request.js';
 import { AssignStaffBranchDto } from './dto/assign-staff-branch.dto.js';
 import { EndStaffBranchDto } from './dto/end-staff-branch.dto.js';
 import { StaffBranchController } from './staff-branch.controller.js';
@@ -33,19 +34,19 @@ describe('StaffBranchController', () => {
         user: {
             role: Role.ADMIN,
         },
-    };
+    } as unknown as AuthenticatedRequest;
 
     const customerRequest = {
         user: {
             role: Role.CUSTOMER,
         },
-    };
+    } as unknown as AuthenticatedRequest;
 
     const staffRequest = {
         user: {
             role: Role.STAFF,
         },
-    };
+    } as unknown as AuthenticatedRequest;
 
     const assignStaffBranchDto: AssignStaffBranchDto = {
         branchId,

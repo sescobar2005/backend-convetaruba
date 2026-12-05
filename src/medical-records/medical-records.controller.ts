@@ -8,6 +8,7 @@ import {
     Req,
     UseGuards,
     ParseUUIDPipe,
+    UnauthorizedException,
 } from '@nestjs/common';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
@@ -29,6 +30,9 @@ export class MedicalRecordsController {
         @Param('idMedicalRecord', ParseUUIDPipe) idMedicalRecord: string,
         @Req() request: AuthenticatedRequest,
     ) {
+        if (!request.user) {
+            throw new UnauthorizedException('User identity is missing');
+        }
         return this.medicalRecordsService.findById(
             idMedicalRecord,
             request.user.sub,
@@ -42,6 +46,9 @@ export class MedicalRecordsController {
         @Query() filters: MedicalRecordQueryDto,
         @Req() request: AuthenticatedRequest,
     ) {
+        if (!request.user) {
+            throw new UnauthorizedException('User identity is missing');
+        }
         return this.medicalRecordsService.findByPetId(
             petId,
             request.user.sub,
@@ -56,6 +63,9 @@ export class MedicalRecordsController {
         @Body() dto: UpdateMedicalRecordDto,
         @Req() request: AuthenticatedRequest,
     ) {
+        if (!request.user) {
+            throw new UnauthorizedException('User identity is missing');
+        }
         return this.medicalRecordsService.update(
             idMedicalRecord,
             request.user.sub,

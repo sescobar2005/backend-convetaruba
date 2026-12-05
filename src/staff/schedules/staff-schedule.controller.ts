@@ -18,7 +18,7 @@ import { UpdateStaffScheduleStatusDto } from './dto/update-staff-schedule-status
 import { StaffScheduleService } from './staff-schedule.service.js';
 import type { AuthenticatedRequest } from '../../common/types/authenticated-request.js';
 
-@Controller()
+@Controller('staff')
 @UseGuards(JwtAuthGuard)
 export class StaffScheduleController {
     constructor(
@@ -33,7 +33,7 @@ export class StaffScheduleController {
         }
     }
 
-    @Post('staff/:staffId/schedules')
+    @Post(':staffId/schedules')
     create(
         @Param('staffId', ParseUUIDPipe) staffId: string,
         @Body() dto: CreateStaffScheduleDto,
@@ -44,7 +44,7 @@ export class StaffScheduleController {
         return this.staffScheduleService.create(staffId, dto);
     }
 
-    @Get('staff/:staffId/schedules')
+    @Get(':staffId/schedules')
     findAll(
         @Param('staffId', ParseUUIDPipe) staffId: string,
         @Req() request: AuthenticatedRequest,

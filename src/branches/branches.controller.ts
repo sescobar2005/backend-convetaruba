@@ -29,7 +29,7 @@ export class BranchesController {
     ) {}
 
     private authorizeAdmin(request: AuthenticatedRequest): void {
-        if (request.user.role !== 'ADMIN') {
+        if (!request.user || request.user.role !== 'ADMIN') {
             throw new ForbiddenException(
                 'Only administrators can manage branches',
             );
