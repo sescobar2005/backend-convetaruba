@@ -15,6 +15,9 @@ export function createPetsServiceTestContext() {
                 findUnique: vi.fn(),
                 update: vi.fn(),
             },
+            appointment: {
+                findFirst: vi.fn(),
+            },
         },
     };
 

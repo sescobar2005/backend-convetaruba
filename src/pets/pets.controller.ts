@@ -54,7 +54,7 @@ export class PetsController {
     ) {
         this.authorizeStaffAccess(request);
 
-        return this.petsService.findByIdForStaff(idPet);
+        return this.petsService.findByIdForStaff(idPet, request.user.sub);
     }
 
     @Get(':idPet')

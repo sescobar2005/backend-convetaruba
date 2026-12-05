@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+    BadRequestException,
+    ForbiddenException,
+    Injectable,
+    NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreatePetDto } from './dto/create-pet.dto.js';
 import { UpdatePetDto } from './dto/update-pet.dto.js';
@@ -158,7 +163,7 @@ export class PetsService {
         });
     }
 
-    async findByIdForStaff(idPet: string) {
+    async findByIdForStaff(idPet: string, userId: string) {
         const pet = await this.prismaService.client.pet.findUnique({
             where: {
                 idPet,
@@ -167,6 +172,43 @@ export class PetsService {
 
         if (!pet) {
             throw new NotFoundException('Pet not found');
+        }
+
+        const appointmentInAssignedBranch =
+            await this.prismaService.client.appointment.findFirst({
+                where: {
+                    petId: idPet,
+                    branch: {
+                        staffBranches: {
+                            some: {
+                                staff: {
+                                    userId,
+                                    isActive: true,
+                                },
+                                isActive: true,
+                                startDate: {
+                                    lte: new Date(),
+                                },
+                                OR: [
+                                    {
+                                        endDate: null,
+                                    },
+                                    {
+                                        endDate: {
+                                            gte: new Date(),
+                                        },
+                                    },
+                                ],
+                            },
+                        },
+                    },
+                },
+            });
+
+        if (!appointmentInAssignedBranch) {
+            throw new ForbiddenException(
+                'You are not authorized to access this pet',
+            );
         }
 
         return pet;

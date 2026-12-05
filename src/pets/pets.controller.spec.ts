@@ -173,7 +173,7 @@ describe('PetsController', () => {
         ).not.toHaveBeenCalled();
     });
 
-    it('should allow staff to retrieve a pet by ID', async () => {
+    it('should allow staff to retrieve a pet by ID when authorized', async () => {
         const pet = { idPet, ownerId, name: 'Luna', isActive: false };
         petsServiceMock.findByIdForStaff.mockResolvedValue(pet);
 
@@ -182,8 +182,26 @@ describe('PetsController', () => {
             staffRequest as never,
         );
 
-        expect(petsServiceMock.findByIdForStaff).toHaveBeenCalledWith(idPet);
+        expect(petsServiceMock.findByIdForStaff).toHaveBeenCalledWith(
+            idPet,
+            staffRequest.user.sub,
+        );
         expect(result).toEqual(pet);
+    });
+
+    it('should reject staff when not authorized to access the pet', async () => {
+        petsServiceMock.findByIdForStaff.mockRejectedValue(
+            new ForbiddenException('You are not authorized to access this pet'),
+        );
+
+        await expect(
+            controller.findByIdForStaff(idPet, staffRequest as never),
+        ).rejects.toThrow(ForbiddenException);
+
+        expect(petsServiceMock.findByIdForStaff).toHaveBeenCalledWith(
+            idPet,
+            staffRequest.user.sub,
+        );
     });
 
     it('should reject customers who try to retrieve a pet through the staff route', () => {
