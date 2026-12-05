@@ -10,13 +10,12 @@ import {
     Post,
     Query,
     Req,
-    UnauthorizedException,
     UseGuards,
 } from '@nestjs/common';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request.js';
-import { StaffBranchService } from '../staff/branches/staff-branch.service.js';
+import { AppointmentsAuthorizationService } from './services/authorization/appointments-authorization.service.js';
 
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 import { GetAppointmentAvailabilityDto } from './dto/get-appointment-availability.dto.js';
@@ -35,7 +34,7 @@ import { AppointmentsService } from './services/appointments.service.js';
 export class AppointmentsController {
     constructor(
         private readonly appointmentsService: AppointmentsService,
-        private readonly staffBranchService: StaffBranchService,
+        private readonly authzService: AppointmentsAuthorizationService,
     ) {}
 
     @Get('availability')
@@ -49,7 +48,7 @@ export class AppointmentsController {
     getMyAppointments(
         @Req() request: AuthenticatedRequest,
     ) {
-        const customerId = this.getAuthenticatedUserId(request);
+        const customerId = this.authzService.getAuthenticatedUserId(request);
 
         if (request.user?.role !== 'CUSTOMER') {
             throw new ForbiddenException(
@@ -69,9 +68,9 @@ export class AppointmentsController {
         @Param('customerId', new ParseUUIDPipe()) customerId: string,
         @Req() request: AuthenticatedRequest,
     ) {
-        this.authorizeStaffAccess(request);
+        this.authzService.authorizeStaffAccess(request);
 
-        const requestingUserId = this.getAuthenticatedUserId(request);
+        const requestingUserId = this.authzService.getAuthenticatedUserId(request);
 
         const appointments =
             await this.appointmentsService.getCustomerAppointments(
@@ -88,8 +87,8 @@ export class AppointmentsController {
 
         for (const appointment of appointments) {
             const hasAccess =
-                await this.staffBranchService.hasActiveBranchAssignment(
-                    requestingUserId,
+                await this.authzService.hasBranchAccess(
+                    request,
                     appointment.branchId,
                 );
 
@@ -107,7 +106,7 @@ export class AppointmentsController {
         @Query() filters: GetBranchAppointmentsDto,
         @Req() request: AuthenticatedRequest,
     ) {
-        await this.authorizeBranchAccess(request, branchId);
+        await this.authzService.authorizeBranchAccess(request, branchId);
 
         return this.appointmentsService.getBranchAppointments(
             branchId,
@@ -120,7 +119,7 @@ export class AppointmentsController {
         @Body() dto: CreateAppointmentDto,
         @Req() request: AuthenticatedRequest,
     ) {
-        const customerId = this.getAuthenticatedUserId(request);
+        const customerId = this.authzService.getAuthenticatedUserId(request);
 
         if (request.user?.role !== 'CUSTOMER') {
             throw new ForbiddenException(
@@ -141,11 +140,11 @@ export class AppointmentsController {
         @Body() dto: CreateAppointmentDto,
         @Req() request: AuthenticatedRequest,
     ) {
-        await this.authorizeBranchAccess(request, dto.branchId);
+        await this.authzService.authorizeBranchAccess(request, dto.branchId);
 
         return this.appointmentsService.createAppointment(
             customerId,
-            this.getAuthenticatedUserId(request),
+            this.authzService.getAuthenticatedUserId(request),
             dto,
         );
     }
@@ -155,15 +154,15 @@ export class AppointmentsController {
         @Param('appointmentId', new ParseUUIDPipe()) appointmentId: string,
         @Req() request: AuthenticatedRequest,
     ) {
-        const appointment = await this.getAuthorizedAppointment(
+        const appointment = await this.authzService.getAuthorizedAppointment(
             request,
             appointmentId,
         );
 
         return this.appointmentsService.getAppointmentHistory(
             appointment.idAppointment,
-            this.getAuthenticatedUserId(request),
-            this.isStaff(request),
+            this.authzService.getAuthenticatedUserId(request),
+            this.authzService.isStaff(request),
         );
     }
 
@@ -173,11 +172,11 @@ export class AppointmentsController {
         @Body() dto: ConfirmAppointmentDto,
         @Req() request: AuthenticatedRequest,
     ) {
-        await this.getStaffAppointment(request, appointmentId);
+        await this.authzService.getStaffAppointment(request, appointmentId);
 
         return this.appointmentsService.confirmAppointment(
             appointmentId,
-            this.getAuthenticatedUserId(request),
+            this.authzService.getAuthenticatedUserId(request),
             dto,
         );
     }
@@ -188,11 +187,11 @@ export class AppointmentsController {
         @Body() dto: RejectAppointmentDto,
         @Req() request: AuthenticatedRequest,
     ) {
-        await this.getStaffAppointment(request, appointmentId);
+        await this.authzService.getStaffAppointment(request, appointmentId);
 
         return this.appointmentsService.rejectAppointment(
             appointmentId,
-            this.getAuthenticatedUserId(request),
+            this.authzService.getAuthenticatedUserId(request),
             dto,
         );
     }
@@ -203,11 +202,11 @@ export class AppointmentsController {
         @Body() dto: CancelAppointmentDto,
         @Req() request: AuthenticatedRequest,
     ) {
-        await this.getAuthorizedAppointment(request, appointmentId);
+        await this.authzService.getAuthorizedAppointment(request, appointmentId);
 
         return this.appointmentsService.cancelAppointment(
             appointmentId,
-            this.getAuthenticatedUserId(request),
+            this.authzService.getAuthenticatedUserId(request),
             dto,
         );
     }
@@ -217,12 +216,12 @@ export class AppointmentsController {
         @Param('appointmentId', new ParseUUIDPipe()) appointmentId: string,
         @Req() request: AuthenticatedRequest,
     ) {
-        const appointment = await this.getStaffAppointment(
+        const appointment = await this.authzService.getStaffAppointment(
             request,
             appointmentId,
         );
 
-        const userId = this.getAuthenticatedUserId(request);
+        const userId = this.authzService.getAuthenticatedUserId(request);
 
         if (appointment.veterinarian.userId !== userId) {
             throw new ForbiddenException(
@@ -242,11 +241,11 @@ export class AppointmentsController {
         @Body() dto: CompleteAppointmentDto,
         @Req() request: AuthenticatedRequest,
     ) {
-        await this.getStaffAppointment(request, appointmentId);
+        await this.authzService.getStaffAppointment(request, appointmentId);
 
         return this.appointmentsService.completeAppointment(
             appointmentId,
-            this.getAuthenticatedUserId(request),
+            this.authzService.getAuthenticatedUserId(request),
             dto,
         );
     }
@@ -257,16 +256,16 @@ export class AppointmentsController {
         @Body() dto: RescheduleAppointmentDto,
         @Req() request: AuthenticatedRequest,
     ) {
-        await this.getAuthorizedAppointment(request, appointmentId);
+        await this.authzService.getAuthorizedAppointment(request, appointmentId);
 
         if (request.user?.role === 'STAFF') {
-            await this.authorizeBranchAccess(request, dto.branchId);
+            await this.authzService.authorizeBranchAccess(request, dto.branchId);
         }
 
         return this.appointmentsService.rescheduleAppointment(
             appointmentId,
-            this.getAuthenticatedUserId(request),
-            this.isStaff(request),
+            this.authzService.getAuthenticatedUserId(request),
+            this.authzService.isStaff(request),
             dto,
         );
     }
@@ -277,11 +276,11 @@ export class AppointmentsController {
         @Body() dto: ChangeVeterinarianDto,
         @Req() request: AuthenticatedRequest,
     ) {
-        await this.getStaffAppointment(request, appointmentId);
+        await this.authzService.getStaffAppointment(request, appointmentId);
 
         return this.appointmentsService.changeVeterinarian(
             appointmentId,
-            this.getAuthenticatedUserId(request),
+            this.authzService.getAuthenticatedUserId(request),
             dto,
         );
     }
@@ -291,98 +290,7 @@ export class AppointmentsController {
         @Param('appointmentId', new ParseUUIDPipe()) appointmentId: string,
         @Req() request: AuthenticatedRequest,
     ) {
-        return this.getAuthorizedAppointment(
-            request,
-            appointmentId,
-        );
-    }
-
-    private getAuthenticatedUserId(
-        request: AuthenticatedRequest,
-    ): string {
-        const userId = request.user?.sub;
-
-        if (!userId) {
-            throw new UnauthorizedException(
-                'User identity is missing',
-            );
-        }
-
-        return userId;
-    }
-
-    private isStaff(
-        request: AuthenticatedRequest,
-    ): boolean {
-        const role = request.user?.role;
-
-        return role === 'STAFF' || role === 'ADMIN';
-    }
-
-    private authorizeStaffAccess(
-        request: AuthenticatedRequest,
-    ): void {
-        if (!this.isStaff(request)) {
-            throw new ForbiddenException(
-                'Only staff and administrators can perform this operation',
-            );
-        }
-    }
-
-    private async authorizeBranchAccess(
-        request: AuthenticatedRequest,
-        branchId: string,
-    ): Promise<void> {
-        this.authorizeStaffAccess(request);
-
-        if (request.user?.role === 'ADMIN') {
-            return;
-        }
-
-        const hasAccess =
-            await this.staffBranchService.hasActiveBranchAssignment(
-                this.getAuthenticatedUserId(request),
-                branchId,
-            );
-
-        if (!hasAccess) {
-            throw new ForbiddenException(
-                'You do not have an active assignment to this branch',
-            );
-        }
-    }
-
-    private async getAuthorizedAppointment(
-        request: AuthenticatedRequest,
-        appointmentId: string,
-    ) {
-        const userId = this.getAuthenticatedUserId(request);
-        const staff = this.isStaff(request);
-
-        const appointment =
-            await this.appointmentsService.getAppointmentById(
-                appointmentId,
-                userId,
-                staff,
-            );
-
-        if (request.user?.role === 'STAFF') {
-            await this.authorizeBranchAccess(
-                request,
-                appointment.branchId,
-            );
-        }
-
-        return appointment;
-    }
-
-    private async getStaffAppointment(
-        request: AuthenticatedRequest,
-        appointmentId: string,
-    ) {
-        this.authorizeStaffAccess(request);
-
-        return this.getAuthorizedAppointment(
+        return this.authzService.getAuthorizedAppointment(
             request,
             appointmentId,
         );

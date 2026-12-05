@@ -5,7 +5,7 @@ import {
 
 import { AppointmentsController } from './appointments.controller.js';
 import { AppointmentsService } from './services/appointments.service.js';
-import { StaffBranchService } from '../staff/branches/staff-branch.service.js';
+import { AppointmentsAuthorizationService } from './services/authorization/appointments-authorization.service.js';
 
 describe('AppointmentsController', () => {
     let controller: AppointmentsController;
@@ -16,8 +16,14 @@ describe('AppointmentsController', () => {
         createAppointment: vi.fn(),
     };
 
-    const staffBranchServiceMock = {
-        hasActiveBranchAssignment: vi.fn(),
+    const authzServiceMock = {
+        getAuthenticatedUserId: vi.fn(),
+        isStaff: vi.fn(),
+        authorizeStaffAccess: vi.fn(),
+        hasBranchAccess: vi.fn(),
+        authorizeBranchAccess: vi.fn(),
+        getAuthorizedAppointment: vi.fn(),
+        getStaffAppointment: vi.fn(),
     };
 
     const customerRequest = {
@@ -31,12 +37,14 @@ describe('AppointmentsController', () => {
     beforeEach(() => {
         vi.clearAllMocks();
 
-        staffBranchServiceMock.hasActiveBranchAssignment
-            .mockResolvedValue(true);
+        authzServiceMock.getAuthenticatedUserId.mockReturnValue(
+            'customer-uuid-123',
+        );
+        authzServiceMock.isStaff.mockReturnValue(false);
 
         controller = new AppointmentsController(
             appointmentsServiceMock as unknown as AppointmentsService,
-            staffBranchServiceMock as unknown as StaffBranchService,
+            authzServiceMock as unknown as AppointmentsAuthorizationService,
         );
     });
 
@@ -103,6 +111,10 @@ describe('AppointmentsController', () => {
     });
 
     it('should reject requests without an authenticated user', () => {
+        authzServiceMock.getAuthenticatedUserId.mockImplementationOnce(() => {
+            throw new UnauthorizedException('User identity is missing');
+        });
+
         expect(() => controller.getMyAppointments({} as never))
             .toThrow(UnauthorizedException);
 

@@ -23,6 +23,7 @@ import { AppointmentSchedulingService } from './services/scheduling/appointment-
 import { AppointmentCreationService } from './services/scheduling/appointment-creation.service.js';
 import { AppointmentReschedulingService } from './services/scheduling/appointment-rescheduling.service.js';
 import { AppointmentVeterinarianService } from './services/scheduling/appointment-veterinarian.service.js';
+import { AppointmentsAuthorizationService } from './services/authorization/appointments-authorization.service.js';
 
 import { StaffModule } from '../staff/staff.module.js';
 
@@ -32,6 +33,7 @@ import { StaffModule } from '../staff/staff.module.js';
     providers: [
         AppointmentsService,
         JwtAuthGuard,
+        AppointmentsAuthorizationService,
         AppointmentAvailabilityService,
         AppointmentHistoryService,
         AppointmentExpirationService,
