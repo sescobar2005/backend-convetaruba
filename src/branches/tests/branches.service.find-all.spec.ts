@@ -60,6 +60,7 @@ describe('BranchesService - findAllBranches', () => {
                 createdAt: true,
                 updatedAt: true,
             },
+            where: {},
         });
     });
 

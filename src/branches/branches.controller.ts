@@ -50,9 +50,8 @@ export class BranchesController {
     async findAllBranches(
         @Req() request: AuthenticatedRequest,
     ) {
-        this.authorizeAdmin(request);
-
-        return await this.branchesService.findAllBranches();
+        const isAdmin = request.user.role === 'ADMIN';
+        return await this.branchesService.findAllBranches(!isAdmin);
     }
 
     @Get(':idBranch')
@@ -60,9 +59,8 @@ export class BranchesController {
         @Req() request: AuthenticatedRequest,
         @Param('idBranch', ParseUUIDPipe) idBranch: string,
     ) {
-        this.authorizeAdmin(request);
-
-        return await this.branchesService.findBranchById(idBranch);
+        const isAdmin = request.user.role === 'ADMIN';
+        return await this.branchesService.findBranchById(idBranch, !isAdmin);
     }
 
     @Patch(':idBranch')

@@ -1,5 +1,4 @@
 
-import { ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 
@@ -21,6 +20,22 @@ describe('BranchesController', () => {
         user: {
             sub: 'admin-uuid',
             role: 'ADMIN',
+            tokenVersion: 0,
+        },
+    };
+
+    const staffRequest = {
+        user: {
+            sub: 'staff-uuid',
+            role: 'STAFF',
+            tokenVersion: 0,
+        },
+    };
+
+    const customerRequest = {
+        user: {
+            sub: 'customer-uuid',
+            role: 'CUSTOMER',
             tokenVersion: 0,
         },
     };
@@ -87,7 +102,9 @@ describe('BranchesController', () => {
         );
 
         expect(result).toEqual(expectedBranches);
-        expect(branchesServiceMock.findAllBranches).toHaveBeenCalledOnce();
+        expect(branchesServiceMock.findAllBranches).toHaveBeenCalledWith(
+            false,
+        );
     });
 
     it('should return a branch by ID', async () => {
@@ -106,6 +123,7 @@ describe('BranchesController', () => {
         expect(result).toEqual(expectedBranch);
         expect(branchesServiceMock.findBranchById).toHaveBeenCalledWith(
             'branch-uuid',
+            false,
         );
     });
 
@@ -161,26 +179,95 @@ describe('BranchesController', () => {
         );
     });
 
-    it.each(['STAFF', 'CUSTOMER'] as const)(
-        'should throw ForbiddenException when the user role is %s',
-        async (role) => {
-            const unauthorizedRequest = {
-                user: {
-                    sub: 'user-uuid',
-                    role,
-                    tokenVersion: 0,
-                },
-            };
+    it('should return all branches for customer (only active)', async () => {
+        const expectedBranches = [
+            {
+                idBranch: 'branch-uuid',
+                name: 'Convetaruba Medellín',
+                isActive: true,
+            },
+        ];
 
-            await expect(
-                branchesController.findAllBranches(
-                    unauthorizedRequest as never,
-                ),
-            ).rejects.toThrow(ForbiddenException);
+        branchesServiceMock.findAllBranches.mockResolvedValue(
+            expectedBranches,
+        );
 
-            expect(
-                branchesServiceMock.findAllBranches,
-            ).not.toHaveBeenCalled();
-        },
-    );
+        const result = await branchesController.findAllBranches(
+            customerRequest as never,
+        );
+
+        expect(result).toEqual(expectedBranches);
+        expect(branchesServiceMock.findAllBranches).toHaveBeenCalledWith(
+            true,
+        );
+    });
+
+    it('should return all branches for staff (only active)', async () => {
+        const expectedBranches = [
+            {
+                idBranch: 'branch-uuid',
+                name: 'Convetaruba Medellín',
+                isActive: true,
+            },
+        ];
+
+        branchesServiceMock.findAllBranches.mockResolvedValue(
+            expectedBranches,
+        );
+
+        const result = await branchesController.findAllBranches(
+            staffRequest as never,
+        );
+
+        expect(result).toEqual(expectedBranches);
+        expect(branchesServiceMock.findAllBranches).toHaveBeenCalledWith(
+            true,
+        );
+    });
+
+    it('should return a branch by ID for customer (only active)', async () => {
+        const expectedBranch = {
+            idBranch: 'branch-uuid',
+            name: 'Convetaruba Medellín',
+            isActive: true,
+        };
+
+        branchesServiceMock.findBranchById.mockResolvedValue(
+            expectedBranch,
+        );
+
+        const result = await branchesController.findBranchById(
+            customerRequest as never,
+            'branch-uuid',
+        );
+
+        expect(result).toEqual(expectedBranch);
+        expect(branchesServiceMock.findBranchById).toHaveBeenCalledWith(
+            'branch-uuid',
+            true,
+        );
+    });
+
+    it('should allow staff to read branches', async () => {
+        const expectedBranch = {
+            idBranch: 'branch-uuid',
+            name: 'Convetaruba Medellín',
+            isActive: true,
+        };
+
+        branchesServiceMock.findBranchById.mockResolvedValue(
+            expectedBranch,
+        );
+
+        const result = await branchesController.findBranchById(
+            staffRequest as never,
+            'branch-uuid',
+        );
+
+        expect(result).toEqual(expectedBranch);
+        expect(branchesServiceMock.findBranchById).toHaveBeenCalledWith(
+            'branch-uuid',
+            true,
+        );
+    });
 });

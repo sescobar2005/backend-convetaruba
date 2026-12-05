@@ -53,8 +53,9 @@ export class BranchesService {
         }
     }
 
-    async findAllBranches() {
+    async findAllBranches(onlyActive = false) {
         return await this.prismaService.client.branch.findMany({
+            where: onlyActive ? { isActive: true } : {},
             orderBy: {
                 createdAt: 'desc',
             },
@@ -74,10 +75,11 @@ export class BranchesService {
         });
     }
 
-    async findBranchById(idBranch: string) {
+    async findBranchById(idBranch: string, onlyActive = false) {
         const branch = await this.prismaService.client.branch.findUnique({
             where: {
                 idBranch,
+                ...(onlyActive ? { isActive: true } : {}),
             },
             select: {
                 idBranch: true,
