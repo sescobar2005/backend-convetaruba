@@ -9,10 +9,11 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
 describe('NotificationsController', () => {
     let controller: NotificationsController;
 
-    const notificationsServiceMock = {
+    const     notificationsServiceMock = {
         findAll: vi.fn(),
         markAsRead: vi.fn(),
         markAllAsRead: vi.fn(),
+        createNotification: vi.fn(),
     };
 
     const userId = '7b8e3c2a-9f41-4d65-8a12-3e6f5c0b9a74';
@@ -202,6 +203,61 @@ describe('NotificationsController', () => {
             expect(
                 notificationsServiceMock.markAllAsRead,
             ).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('createNotification', () => {
+        const dto = {
+            type: 'APPOINTMENT_CONFIRMED' as const,
+            title: 'Appointment confirmed',
+            message: 'Your appointment has been confirmed.',
+        };
+
+        it('should create a notification for the authenticated user', async () => {
+            const expectedResult = {
+                idNotification: notificationId,
+                userId,
+                type: dto.type,
+                title: dto.title,
+                message: dto.message,
+                isRead: false,
+                createdAt: expect.any(Date),
+            };
+
+            notificationsServiceMock.createNotification.mockResolvedValue(
+                expectedResult,
+            );
+
+            await expect(
+                controller.createNotification(dto, customerRequest as never),
+            ).resolves.toEqual(expectedResult);
+
+            expect(notificationsServiceMock.createNotification).toHaveBeenCalledWith(
+                userId,
+                dto.type,
+                dto.title,
+                dto.message,
+            );
+        });
+
+        it('should propagate service errors', async () => {
+            notificationsServiceMock.createNotification.mockRejectedValue(
+                new Error('Notification creation failed'),
+            );
+
+            await expect(
+                controller.createNotification(dto, customerRequest as never),
+            ).rejects.toThrow('Notification creation failed');
+        });
+
+        it('should forbid access when the user identity is missing', async () => {
+            await expect(
+                controller.createNotification(dto, {} as never),
+            ).rejects.toThrow(
+                new UnauthorizedException('User identity is missing'),
+            );
+
+            expect(notificationsServiceMock.createNotification).not.toHaveBeenCalled();
         });
     });
 });

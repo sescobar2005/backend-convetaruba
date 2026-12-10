@@ -1,8 +1,10 @@
 import {
+    Body,
     Controller,
     Get,
     Patch,
     Param,
+    Post,
     Query,
     UseGuards,
     Req,
@@ -12,6 +14,7 @@ import {
 
 import { NotificationsService } from './notifications.service.js';
 import { NotificationQueryDto } from './dto/notification-query.dto.js';
+import { CreateNotificationDto } from './dto/create-notification.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request.js';
 
@@ -21,6 +24,21 @@ export class NotificationsController {
     constructor(
         private readonly notificationsService: NotificationsService,
     ) {}
+
+    @Post()
+    async createNotification(
+        @Body() dto: CreateNotificationDto,
+        @Req() request: AuthenticatedRequest,
+    ) {
+        const userId = this.getAuthenticatedUserId(request);
+
+        return this.notificationsService.createNotification(
+            userId,
+            dto.type,
+            dto.title,
+            dto.message,
+        );
+    }
 
     @Get()
     findAll(
