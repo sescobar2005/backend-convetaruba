@@ -6,12 +6,14 @@ import {
     ParseUUIDPipe,
     Patch,
     Post,
+    Req,
     UseGuards,
 } from '@nestjs/common';
 
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth/jwt-auth.guard.js';
 import { RolesGuard } from '../../auth/guards/roles/roles.guard.js';
 import { Roles } from '../../auth/decorators/roles.decorator.js';
+import type { AuthenticatedRequest } from '../../common/types/authenticated-request.js';
 
 import { AssignBranchServiceDto } from './dto/assign-branch-service.dto.js';
 import { UpdateBranchServicePriceDto } from './dto/update-branch-service-price.dto.js';
@@ -21,13 +23,13 @@ import { BranchServicesService } from './branch-services.service.js';
 
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('ADMIN')
 export class BranchServicesController {
     constructor(
         private readonly branchServicesService: BranchServicesService,
     ) {}
 
     @Post('branches/:branchId/services')
+    @Roles('ADMIN')
     assignServiceToBranch(
         @Param('branchId', ParseUUIDPipe) branchId: string,
         @Body() assignBranchServiceDto: AssignBranchServiceDto,
@@ -39,20 +41,29 @@ export class BranchServicesController {
     }
 
     @Get('branches/:branchId/services')
+    @Roles('ADMIN', 'STAFF', 'CUSTOMER')
     findBranchServices(
+        @Req() request: AuthenticatedRequest,
         @Param('branchId', ParseUUIDPipe) branchId: string,
     ) {
-        return this.branchServicesService.findBranchServices(branchId);
+        return this.branchServicesService.findBranchServices(branchId, {
+            public: request.user.role !== 'ADMIN',
+        });
     }
 
     @Get('services/:serviceId/branches')
+    @Roles('ADMIN', 'STAFF', 'CUSTOMER')
     findServiceBranches(
+        @Req() request: AuthenticatedRequest,
         @Param('serviceId', ParseUUIDPipe) serviceId: string,
     ) {
-        return this.branchServicesService.findServiceBranches(serviceId);
+        return this.branchServicesService.findServiceBranches(serviceId, {
+            public: request.user.role !== 'ADMIN',
+        });
     }
 
     @Patch('branches/:branchId/services/:branchServiceId/status')
+    @Roles('ADMIN')
     updateBranchServiceStatus(
         @Param('branchId', ParseUUIDPipe) branchId: string,
         @Param('branchServiceId', ParseUUIDPipe) branchServiceId: string,
@@ -66,6 +77,7 @@ export class BranchServicesController {
     }
 
     @Patch('branches/:branchId/services/:branchServiceId/price')
+    @Roles('ADMIN')
     updateBranchServicePrice(
         @Param('branchId', ParseUUIDPipe) branchId: string,
         @Param('branchServiceId', ParseUUIDPipe) branchServiceId: string,
@@ -79,6 +91,7 @@ export class BranchServicesController {
     }
 
     @Get('branches/:branchId/services/:branchServiceId/prices')
+    @Roles('ADMIN')
     findBranchServicePriceHistory(
         @Param('branchId', ParseUUIDPipe) branchId: string,
         @Param('branchServiceId', ParseUUIDPipe) branchServiceId: string,
