@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 
 import { StaffService } from '../staff.service.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import { StaffBranchService } from '../../branches/staff-branch.service.js';
 
 export function createStaffServiceTestContext() {
     const prismaMock = {
@@ -18,13 +19,20 @@ export function createStaffServiceTestContext() {
         },
     };
 
+    const staffBranchServiceMock = {
+        findStaffBranches: vi.fn(),
+        hasActiveBranchAssignment: vi.fn(),
+    };
+
     const service = new StaffService(
         prismaMock as unknown as PrismaService,
+        staffBranchServiceMock as unknown as StaffBranchService,
     );
 
     return {
         service,
         prismaMock,
+        staffBranchServiceMock,
     };
 }
 
