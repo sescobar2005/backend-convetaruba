@@ -186,20 +186,32 @@ describe('StaffBranchController', () => {
 
             expect(
                 staffBranchServiceMock.findBranchStaff,
-            ).toHaveBeenCalledWith(branchId);
+            ).toHaveBeenCalledWith(branchId, { public: false });
         });
 
-        it('should throw ForbiddenException when the user is not an administrator', async () => {
-            await expect(
-                controller.findBranchStaff(
-                    staffRequest,
-                    branchId,
-                ),
-            ).rejects.toThrow(ForbiddenException);
+        it('should return public veterinarian data when the user is not an administrator', async () => {
+            const publicVets = [
+                {
+                    idStaff: 'vet-1',
+                    firstName: 'Laura',
+                    lastName: 'Gómez',
+                    specialty: 'Small animals',
+                },
+            ];
+            staffBranchServiceMock.findBranchStaff.mockResolvedValue(
+                publicVets,
+            );
+
+            const result = await controller.findBranchStaff(
+                staffRequest,
+                branchId,
+            );
+
+            expect(result).toEqual(publicVets);
 
             expect(
                 staffBranchServiceMock.findBranchStaff,
-            ).not.toHaveBeenCalled();
+            ).toHaveBeenCalledWith(branchId, { public: true });
         });
     });
 
