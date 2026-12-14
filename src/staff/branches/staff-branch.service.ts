@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { StaffPosition } from '../../../generated/prisma/enums.js';
 import { AssignStaffBranchDto } from './dto/assign-staff-branch.dto.js';
 import { EndStaffBranchDto } from './dto/end-staff-branch.dto.js';
 import { isUniqueConstraintError } from '../../common/utils/prisma-error.util.js';
@@ -116,46 +117,91 @@ export class StaffBranchService {
     });
   }
 
-  async findBranchStaff(branchId: string) {
-      const branch = await this.prismaService.client.branch.findUnique({
-          where: { idBranch: branchId },
-          select: {
-              idBranch: true,
+  async findBranchStaff(
+    branchId: string,
+    options: { public?: boolean } = {},
+  ) {
+    const { public: publicMode = false } = options;
+
+    const branch = await this.prismaService.client.branch.findUnique({
+      where: { idBranch: branchId },
+      select: {
+        idBranch: true,
+      },
+    });
+
+    if (!branch) {
+      throw new NotFoundException('Branch not found');
+    }
+
+    if (publicMode) {
+      const assignments =
+        await this.prismaService.client.staffBranch.findMany({
+          where: {
+            branchId,
+            isActive: true,
+            staff: {
+              isActive: true,
+              position: StaffPosition.VETERINARIAN,
+            },
           },
-      });
-
-      if (!branch) {
-          throw new NotFoundException('Branch not found');
-      }
-
-      return this.prismaService.client.staffBranch.findMany({
-          where: { branchId },
           orderBy: {
-              startDate: 'desc',
+            startDate: 'desc',
           },
           include: {
-              staff: {
+            staff: {
+              select: {
+                idStaff: true,
+                position: true,
+                specialty: true,
+                isActive: true,
+                user: {
                   select: {
-                      idStaff: true,
-                      userId: true,
-                      staffNumber: true,
-                      position: true,
-                      specialty: true,
-                      isActive: true,
-                      user: {
-                          select: {
-                              idUser: true,
-                              firstName: true,
-                              lastName: true,
-                              email: true,
-                              mobileNumber: true,
-                              role: true,
-                          },
-                      },
+                    firstName: true,
+                    lastName: true,
                   },
+                },
               },
+            },
           },
-      });
+        });
+
+      return assignments.map((assignment) => ({
+        idStaff: assignment.staff.idStaff,
+        firstName: assignment.staff.user.firstName,
+        lastName: assignment.staff.user.lastName,
+        specialty: assignment.staff.specialty ?? undefined,
+      }));
+    }
+
+    return this.prismaService.client.staffBranch.findMany({
+      where: { branchId },
+      orderBy: {
+        startDate: 'desc',
+      },
+      include: {
+        staff: {
+          select: {
+            idStaff: true,
+            userId: true,
+            staffNumber: true,
+            position: true,
+            specialty: true,
+            isActive: true,
+            user: {
+              select: {
+                idUser: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                mobileNumber: true,
+                role: true,
+              },
+            },
+          },
+        },
+      },
+    });
   }
 
   async endStaffBranchAssignment(
