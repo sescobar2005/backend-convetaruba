@@ -43,6 +43,7 @@ describe('StaffController', () => {
         findStaffById: vi.fn(),
         updateStaff: vi.fn(),
         updateStaffStatus: vi.fn(),
+        findMyBranches: vi.fn(),
     };
 
     const createRequest = (
@@ -249,6 +250,64 @@ describe('StaffController', () => {
             expect(
                 staffServiceMock.updateStaffStatus,
             ).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('findMyBranches', () => {
+        const branchId = '550e8400-e29b-41d4-a716-446655440000';
+        const anotherBranchId = '440e8400-e29b-41d4-a716-446655440000';
+
+        const expectedBranches = [
+            {
+                branchId,
+                name: 'Convetaruba Medellín',
+                timeZone: 'America/Bogota',
+                isActive: true,
+            },
+        ];
+
+        it('should return the staff member active branches when the requester is STAFF', async () => {
+            staffServiceMock.findMyBranches.mockResolvedValue(expectedBranches);
+
+            const result = await controller.findMyBranches(
+                createRequest(Role.STAFF),
+            );
+
+            expect(result).toEqual(expectedBranches);
+
+            expect(staffServiceMock.findMyBranches).toHaveBeenCalledWith(
+                userId,
+            );
+        });
+
+        it('should return an empty list when the staff member has no active branches', async () => {
+            staffServiceMock.findMyBranches.mockResolvedValue([]);
+
+            const result = await controller.findMyBranches(
+                createRequest(Role.STAFF),
+            );
+
+            expect(result).toEqual([]);
+
+            expect(staffServiceMock.findMyBranches).toHaveBeenCalledWith(
+                userId,
+            );
+        });
+
+        it('should throw ForbiddenException when the requester is a CUSTOMER', () => {
+            expect(() =>
+                controller.findMyBranches(createRequest(Role.CUSTOMER)),
+            ).toThrow(ForbiddenException);
+
+            expect(staffServiceMock.findMyBranches).not.toHaveBeenCalled();
+        });
+
+        it('should throw ForbiddenException when the requester is an ADMIN', () => {
+            expect(() =>
+                controller.findMyBranches(adminRequest()),
+            ).toThrow(ForbiddenException);
+
+            expect(staffServiceMock.findMyBranches).not.toHaveBeenCalled();
         });
     });
 });
