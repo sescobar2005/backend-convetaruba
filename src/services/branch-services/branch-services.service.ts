@@ -100,16 +100,71 @@ export class BranchServicesService {
         }
     }
 
-    async findBranchServices(branchId: string) {
+    async findBranchServices(
+        branchId: string,
+        options: { public?: boolean } = {},
+    ) {
+        const { public: publicMode = false } = options;
+
         const branch = await this.prismaService.client.branch.findUnique({
             where: { idBranch: branchId },
-            select: {
-                idBranch: true,
-            },
+            select: { idBranch: true },
         });
 
         if (!branch) {
             throw new NotFoundException('Branch not found');
+        }
+
+        if (publicMode) {
+            return this.prismaService.client.branchService.findMany({
+                where: {
+                    branchId,
+                    isActive: true,
+                    service: {
+                        isActive: true,
+                        isPublished: true,
+                    },
+                },
+                include: {
+                    service: {
+                        select: {
+                            idService: true,
+                            name: true,
+                            slug: true,
+                            description: true,
+                            shortDescription: true,
+                            isPublished: true,
+                            isActive: true,
+                            category: {
+                                select: {
+                                    idCategory: true,
+                                    name: true,
+                                    slug: true,
+                                    description: true,
+                                    isActive: true,
+                                },
+                            },
+                        },
+                    },
+                    prices: {
+                        where: { validUntil: null },
+                        take: 1,
+                        select: {
+                            idBranchServicePrice: true,
+                            branchServiceId: true,
+                            amount: true,
+                            validFrom: true,
+                            validUntil: true,
+                            createdAt: true,
+                        },
+                    },
+                },
+                orderBy: {
+                    service: {
+                        name: 'asc',
+                    },
+                },
+            });
         }
 
         return this.prismaService.client.branchService.findMany({
@@ -137,16 +192,78 @@ export class BranchServicesService {
         });
     }
 
-    async findServiceBranches(serviceId: string) {
+    async findServiceBranches(
+        serviceId: string,
+        options: { public?: boolean } = {},
+    ) {
+        const { public: publicMode = false } = options;
+
         const service = await this.prismaService.client.service.findUnique({
             where: { idService: serviceId },
-            select: {
-                idService: true,
-            },
+            select: { idService: true },
         });
 
         if (!service) {
             throw new NotFoundException('Service not found');
+        }
+
+        if (publicMode) {
+            return this.prismaService.client.branchService.findMany({
+                where: {
+                    serviceId,
+                    isActive: true,
+                    service: {
+                        isActive: true,
+                        isPublished: true,
+                    },
+                    branch: {
+                        isActive: true,
+                    },
+                },
+                include: {
+                    branch: {
+                        select: {
+                            idBranch: true,
+                            name: true,
+                            slug: true,
+                            address: true,
+                            city: true,
+                            department: true,
+                            phone: true,
+                            email: true,
+                            isActive: true,
+                        },
+                    },
+                    service: {
+                        select: {
+                            idService: true,
+                            name: true,
+                            slug: true,
+                            description: true,
+                            shortDescription: true,
+                            isPublished: true,
+                            isActive: true,
+                        },
+                    },
+                    prices: {
+                        where: { validUntil: null },
+                        take: 1,
+                        select: {
+                            idBranchServicePrice: true,
+                            branchServiceId: true,
+                            amount: true,
+                            validFrom: true,
+                            validUntil: true,
+                            createdAt: true,
+                        },
+                    },
+                },
+                orderBy: {
+                    branch: {
+                        name: 'asc',
+                    },
+                },
+            });
         }
 
         return this.prismaService.client.branchService.findMany({
