@@ -10,11 +10,13 @@ import { UpdateStaffDto } from './dto/update-staff.dto.js';
 import { UpdateStaffStatusDto } from './dto/update-staff-status.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { isUniqueConstraintError } from '../../common/utils/prisma-error.util.js';
+import { StaffBranchService } from '../branches/staff-branch.service.js';
 
 @Injectable()
 export class StaffService {
     constructor(
         private readonly prismaService: PrismaService,
+        private readonly staffBranchService: StaffBranchService,
     ) {}
 
     async createStaff(createStaffDto: CreateStaffDto) {
@@ -224,5 +226,35 @@ export class StaffService {
                 updatedAt: true,
             },
         });
+    }
+
+    async findMyBranches(userId: string) {
+        const staff = await this.prismaService.client.staff.findUnique({
+            where: { userId },
+            select: { idStaff: true },
+        });
+
+        if (!staff) {
+            return [];
+        }
+
+        const now = new Date();
+        const assignments =
+            await this.staffBranchService.findStaffBranches(staff.idStaff);
+
+        return assignments
+            .filter(
+                (assignment) =>
+                    assignment.isActive &&
+                    assignment.startDate <= now &&
+                    (assignment.endDate === null ||
+                        assignment.endDate >= now),
+            )
+            .map((assignment) => ({
+                branchId: assignment.branch.idBranch,
+                name: assignment.branch.name,
+                timeZone: assignment.branch.timeZone,
+                isActive: assignment.branch.isActive,
+            }));
     }
 }
