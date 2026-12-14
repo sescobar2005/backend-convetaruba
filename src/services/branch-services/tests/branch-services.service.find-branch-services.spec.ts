@@ -248,4 +248,143 @@ describe('BranchServicesService - findBranchServices', () => {
             service.findBranchServices(branchId),
         ).rejects.toThrow(databaseError);
     });
+
+    describe('public mode (CUSTOMER / STAFF)', () => {
+        const reservableAssignment = {
+            idBranchService: consultationAssignmentId,
+            branchId,
+            serviceId: consultationServiceId,
+            isActive: true,
+            createdAt,
+            updatedAt,
+            service: {
+                idService: consultationServiceId,
+                name: 'Consulta veterinaria general',
+                isActive: true,
+                isPublished: true,
+                categoryId: consultationCategoryId,
+                category: {
+                    idServiceCategory: consultationCategoryId,
+                    name: 'Consultas',
+                    isActive: true,
+                },
+            },
+            prices: [
+                {
+                    idBranchServicePrice: consultationPriceId,
+                    branchServiceId: consultationAssignmentId,
+                    amount: '85000.00',
+                    validFrom: priceValidFrom,
+                    validUntil: null,
+                    createdAt,
+                },
+            ],
+        };
+
+        beforeEach(() => {
+            prismaMock.client.branch.findUnique.mockResolvedValue(branch);
+        });
+
+        it('should filter to reservable services only (active assignment, active and published service)', async () => {
+            prismaMock.client.branchService.findMany.mockResolvedValue([
+                reservableAssignment,
+            ]);
+
+            await service.findBranchServices(branchId, { public: true });
+
+            expect(
+                prismaMock.client.branchService.findMany,
+            ).toHaveBeenCalledWith({
+                where: {
+                    branchId,
+                    isActive: true,
+                    service: {
+                        isActive: true,
+                        isPublished: true,
+                    },
+                },
+                include: {
+                    service: {
+                        select: {
+                            idService: true,
+                            name: true,
+                            slug: true,
+                            description: true,
+                            shortDescription: true,
+                            isPublished: true,
+                            isActive: true,
+                            category: {
+                                select: {
+                                    idCategory: true,
+                                    name: true,
+                                    slug: true,
+                                    description: true,
+                                    isActive: true,
+                                },
+                            },
+                        },
+                    },
+                    prices: {
+                        where: { validUntil: null },
+                        take: 1,
+                        select: {
+                            idBranchServicePrice: true,
+                            branchServiceId: true,
+                            amount: true,
+                            validFrom: true,
+                            validUntil: true,
+                            createdAt: true,
+                        },
+                    },
+                },
+                orderBy: {
+                    service: {
+                        name: 'asc',
+                    },
+                },
+            });
+        });
+
+        it('should default to administrative mode (no public filter) when public flag is omitted', async () => {
+            prismaMock.client.branchService.findMany.mockResolvedValue([]);
+
+            await service.findBranchServices(branchId);
+
+            expect(
+                prismaMock.client.branchService.findMany,
+            ).toHaveBeenCalledWith({
+                where: {
+                    branchId,
+                },
+                include: {
+                    service: {
+                        include: {
+                            category: true,
+                        },
+                    },
+                    prices: {
+                        where: { validUntil: null },
+                        take: 1,
+                    },
+                },
+                orderBy: {
+                    service: {
+                        name: 'asc',
+                    },
+                },
+            });
+        });
+
+        it('should throw NotFoundException when the branch does not exist in public mode', async () => {
+            prismaMock.client.branch.findUnique.mockResolvedValue(null);
+
+            await expect(
+                service.findBranchServices(branchId, { public: true }),
+            ).rejects.toThrow(NotFoundException);
+
+            expect(
+                prismaMock.client.branchService.findMany,
+            ).not.toHaveBeenCalled();
+        });
+    });
 });
