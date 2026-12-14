@@ -54,9 +54,9 @@ export class StaffBranchController {
         @Req() request: AuthenticatedRequest,
         @Param('branchId', ParseUUIDPipe) branchId: string,
     ) {
-        this.authorizeAdmin(request);
-
-        return this.staffBranchService.findBranchStaff(branchId);
+        return this.staffBranchService.findBranchStaff(branchId, {
+            public: request.user.role !== 'ADMIN',
+        });
     }
 
     @Patch('staff/:staffId/branches/:idStaffBranch/end')
