@@ -14,6 +14,9 @@ import { BranchServicesService } from './branch-services.service.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth/jwt-auth.guard.js';
 import { RolesGuard } from '../../auth/guards/roles/roles.guard.js';
 
+import { Roles } from '../../auth/decorators/roles.decorator.js';
+import type { AuthenticatedRequest } from '../../common/types/authenticated-request.js';
+
 import { AssignBranchServiceDto } from './dto/assign-branch-service.dto.js';
 import { UpdateBranchServicePriceDto } from './dto/update-branch-service-price.dto.js';
 import { UpdateBranchServiceStatusDto } from './dto/update-branch-service-status.dto.js';
@@ -164,7 +167,10 @@ describe('BranchServicesController', () => {
                 response,
             );
 
-            const result = controller.findBranchServices(branchId);
+            const result = controller.findBranchServices(
+                { user: { role: 'ADMIN' } } as unknown as AuthenticatedRequest,
+                branchId,
+            );
 
             expect(result).toEqual(response);
             expect(
@@ -172,7 +178,7 @@ describe('BranchServicesController', () => {
             ).toHaveBeenCalledTimes(1);
             expect(
                 branchServicesServiceMock.findBranchServices,
-            ).toHaveBeenCalledWith(branchId);
+            ).toHaveBeenCalledWith(branchId, { public: false });
         });
     });
 
@@ -243,7 +249,10 @@ describe('BranchServicesController', () => {
                 response,
             );
 
-            const result = controller.findServiceBranches(serviceId);
+            const result = controller.findServiceBranches(
+                { user: { role: 'ADMIN' } } as unknown as AuthenticatedRequest,
+                serviceId,
+            );
 
             expect(result).toEqual(response);
             expect(
@@ -251,7 +260,7 @@ describe('BranchServicesController', () => {
             ).toHaveBeenCalledTimes(1);
             expect(
                 branchServicesServiceMock.findServiceBranches,
-            ).toHaveBeenCalledWith(serviceId);
+            ).toHaveBeenCalledWith(serviceId, { public: false });
         });
     });
 
