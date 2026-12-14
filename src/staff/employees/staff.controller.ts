@@ -86,4 +86,17 @@ export class StaffController {
             updateStaffStatusDto,
         );
     }
+
+    @Get('me/branches')
+    findMyBranches(
+        @Req() request: AuthenticatedRequest,
+    ) {
+        if (request.user.role !== 'STAFF') {
+            throw new ForbiddenException(
+                'Only staff members can access their own branch assignments',
+            );
+        }
+
+        return this.staffService.findMyBranches(request.user.sub);
+    }
 }
