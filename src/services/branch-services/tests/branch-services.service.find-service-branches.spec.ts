@@ -239,4 +239,154 @@ describe('BranchServicesService - findServiceBranches', () => {
             service.findServiceBranches(serviceId),
         ).rejects.toThrow(databaseError);
     });
+
+    describe('public mode (CUSTOMER / STAFF)', () => {
+        const reservableAssignment = {
+            idBranchService: branchServiceId,
+            branchId,
+            serviceId,
+            isActive: true,
+            createdAt,
+            updatedAt,
+            branch: {
+                idBranch: branchId,
+                name: 'Convetaruba Savaneta',
+                slug: 'convetaruba-savaneta',
+                address: 'Savaneta, Aruba',
+                city: 'Savaneta',
+                department: 'Aruba',
+                phone: null,
+                email: null,
+                isActive: true,
+            },
+            service: {
+                idService: serviceId,
+                name: 'Consulta veterinaria general',
+                slug: 'consultas',
+                isActive: true,
+                isPublished: true,
+            },
+            prices: [
+                {
+                    idBranchServicePrice: priceId,
+                    branchServiceId,
+                    amount: '85000.00',
+                    validFrom: priceValidFrom,
+                    validUntil: null,
+                    createdAt,
+                },
+            ],
+        };
+
+        beforeEach(() => {
+            prismaMock.client.service.findUnique.mockResolvedValue({
+                idService: serviceId,
+            });
+        });
+
+        it('should filter to reservable branches only (active assignment, active and published service, active branch)', async () => {
+            prismaMock.client.branchService.findMany.mockResolvedValue([
+                reservableAssignment,
+            ]);
+
+            await service.findServiceBranches(serviceId, { public: true });
+
+            expect(
+                prismaMock.client.branchService.findMany,
+            ).toHaveBeenCalledWith({
+                where: {
+                    serviceId,
+                    isActive: true,
+                    service: {
+                        isActive: true,
+                        isPublished: true,
+                    },
+                    branch: {
+                        isActive: true,
+                    },
+                },
+                include: {
+                    branch: {
+                        select: {
+                            idBranch: true,
+                            name: true,
+                            slug: true,
+                            address: true,
+                            city: true,
+                            department: true,
+                            phone: true,
+                            email: true,
+                            isActive: true,
+                        },
+                    },
+                    service: {
+                        select: {
+                            idService: true,
+                            name: true,
+                            slug: true,
+                            description: true,
+                            shortDescription: true,
+                            isPublished: true,
+                            isActive: true,
+                        },
+                    },
+                    prices: {
+                        where: { validUntil: null },
+                        take: 1,
+                        select: {
+                            idBranchServicePrice: true,
+                            branchServiceId: true,
+                            amount: true,
+                            validFrom: true,
+                            validUntil: true,
+                            createdAt: true,
+                        },
+                    },
+                },
+                orderBy: {
+                    branch: {
+                        name: 'asc',
+                    },
+                },
+            });
+        });
+
+        it('should default to administrative mode (no public filter) when public flag is omitted', async () => {
+            prismaMock.client.branchService.findMany.mockResolvedValue([]);
+
+            await service.findServiceBranches(serviceId);
+
+            expect(
+                prismaMock.client.branchService.findMany,
+            ).toHaveBeenCalledWith({
+                where: {
+                    serviceId,
+                },
+                include: {
+                    branch: true,
+                    prices: {
+                        where: { validUntil: null },
+                        take: 1,
+                    },
+                },
+                orderBy: {
+                    branch: {
+                        name: 'asc',
+                    },
+                },
+            });
+        });
+
+        it('should throw NotFoundException when the service does not exist in public mode', async () => {
+            prismaMock.client.service.findUnique.mockResolvedValue(null);
+
+            await expect(
+                service.findServiceBranches(serviceId, { public: true }),
+            ).rejects.toThrow(NotFoundException);
+
+            expect(
+                prismaMock.client.branchService.findMany,
+            ).not.toHaveBeenCalled();
+        });
+    });
 });
